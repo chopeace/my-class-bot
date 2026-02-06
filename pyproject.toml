@@ -12,6 +12,7 @@ dependencies = [
     "langchain-core>=1.2.7",
     "langchain-openai>=1.1.7",
     "langchain-text-splitters>=1.1.0",
+    "mysql-connector-python>=9.6.0",
     "packaging>=25.0",
     "pymupdf>=1.26.7",
     "pypdf>=6.6.0",
