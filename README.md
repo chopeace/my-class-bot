@@ -15,6 +15,56 @@ A RAG (Retrieval-Augmented Generation) based chatbot that provides intelligent Q
 
 ## Architecture
 
+The diagrams below describe `multi_pdf_chatbot_local.py`, the local-first variant that runs entirely on Ollama by default (embeddings and chat) with an optional one-line switch to Claude for the chat step. See [Local vs. Claude](#local-vs-claude) for the original OpenAI-based `multi_pdf_chatbot.py`. An interactive version of these diagrams (with a local/cloud comparison) is published at https://claude.ai/code/artifact/c5d34480-34f3-4eb4-8a3b-1aafc6db5913.
+
+### Indexing — building the knowledge base
+
+Runs once per PDF set, before any question is asked. Every step is local.
+
+```mermaid
+flowchart LR
+    A[PDF files] -->|read| B[Extract text<br/>PyMuPDF]
+    B -->|raw text| C[Split chunks<br/>1000 / 150 overlap]
+    C -->|chunks| D[Embed chunks<br/>nomic-embed-text]
+    D -->|vectors| E[(FAISS index<br/>faiss_index_local/)]
+```
+
+### Answering a question
+
+Runs on every message. `LLM_BACKEND` decides which LLM answers — everything else in the path is identical either way. Embeddings always stay on Ollama since Anthropic has no embeddings API.
+
+```mermaid
+flowchart LR
+    subgraph MAC["This Mac — M5 Pro (offline-capable)"]
+        Q[User question<br/>Gradio · :7860]
+        EMB[Embed question<br/>nomic-embed-text]
+        SIM[Similarity search<br/>FAISS · top-5]
+        PROMPT[Build prompt<br/>context + question]
+        OLLAMA[Ollama<br/>qwen3:32b · local]
+        ANSWER[Answer<br/>+ 4 follow-ups]
+    end
+    CLAUDE[Claude<br/>Anthropic API]
+
+    Q -->|question text| EMB
+    EMB -->|query vector| SIM
+    SIM -->|top-5 chunks| PROMPT
+    PROMPT -->|default| OLLAMA
+    PROMPT -.->|LLM_BACKEND=claude| CLAUDE
+    OLLAMA -->|answer text| ANSWER
+    CLAUDE -.->|answer text| ANSWER
+    ANSWER -->|renders| Q
+```
+
+### Local vs. Claude
+
+| | Ollama (default) | Claude (`LLM_BACKEND=claude`) |
+|---|---|---|
+| Runs | on this Mac | Anthropic's servers |
+| Network | not required | required |
+| Cost | $0 / question | per-token, metered |
+| Needs | — | `ANTHROPIC_API_KEY` |
+| Measured speed | 12.9 tok/s (qwen3:32b) | — |
+
 ### Core Components
 
 1. **Document Processing**

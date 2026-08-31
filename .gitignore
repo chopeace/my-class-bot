@@ -10,4 +10,5 @@ wheels/
 .venv
 pdf/
 faiss_index/
+faiss_index_local/
 .env
